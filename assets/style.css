@@ -105,3 +105,6 @@ pre code { font-family: inherit; }
   h2 { flex-direction: column; gap: 0.2rem; }
   pre { font-size: 0.75rem; padding: 0.85rem 0.9rem; }
 }
+/* Narrative that explains the measure shown in the code chunk above it. */
+main p.measure { margin: 1.4rem 0 2.2rem; }
+main p.measure strong { color: var(--purple-deep, #32006e); font-weight: 600; }

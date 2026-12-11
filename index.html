@@ -201,6 +201,7 @@
 <pre class="out" tabindex="0" aria-label="R output"><code>       density   transitivity centralization 
         0.0005         0.0184         0.2094 </code></pre>
 <pre class="code"><code><span class="c1"># density 0.0005, transitivity 0.0184, centralization 0.2094</span></code></pre></details>
+      <p class="measure"><strong>Whole network.</strong> The density is 0.0005, which means only about 5 of every 10,000 possible mutual follows exist. The transitivity is 0.0184, so only about 2% of account pairs that share a connection are also tied to each other. Together these describe a sparse network where a friend of a friend is rarely a friend. The degree centralization is 0.209 on a scale from 0 to 1. Ties pile up on a few large accounts, but no single account holds the network together.</p>
       <details class="chunk" open><summary><span class="chunk-tag">R code</span>4b. Each account: how many mutual connections does it have?</summary><pre class="code"><code><span class="c1"># 4b. Each account: how many mutual connections does it have?</span>
 <span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">degree</span><span class="p">(</span><span class="n">twitch</span><span class="p">)[</span><span class="nf">as.character</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">numeric_id</span><span class="p">)]</span>
 <span class="c1"># degree() counts the ties on each node. Matching on the node name makes</span>
@@ -217,6 +218,7 @@
 <pre class="out" tabindex="0" aria-label="R output"><code>50% 90% 99% 
  32 162 741 </code></pre>
 <pre class="code"><code><span class="c1"># quantile() gives the value that a chosen share of accounts fall below.</span></code></pre></details>
+      <p class="measure"><strong>Connections per account.</strong> The median account has 32 mutual connections, the mean is 80.9, and the largest has 35,279. The mean sits far above the median because a small number of hubs pull it up.</p>
       <details class="chunk" open><summary><span class="chunk-tag">R code</span>4c. Do connections and views rise together?</summary><pre class="code"><code><span class="c1"># 4c. Our main question: do connections and views rise together?</span>
 <span class="c1"># Views are extremely uneven (a few accounts hold most of them), so we use</span>
 <span class="c1"># the Spearman correlation. It compares RANKS, not raw numbers, so a few</span>
@@ -240,6 +242,7 @@
   &lt;chr&gt;              &lt;int&gt;              &lt;dbl&gt;        &lt;dbl&gt;    &lt;dbl&gt;
 1 Affiliate          81546                 43         7457    0.393
 2 Not affiliate      86568                 22         1828    0.491</code></pre></details>
+      <p class="measure"><strong>Connections and views.</strong> The Spearman correlation between connections and views is 0.51. This is a moderate positive link. Accounts with more connections tend to have more views, but connections alone do not decide reach. The link is weaker for affiliates (0.39) than for non-affiliates (0.49). The typical affiliate still has more of both, with a median of 43 connections and 7,457 views compared with 22 and 1,828.</p>
       <details class="chunk" open><summary><span class="chunk-tag">R code</span>4d. Connection bands</summary><pre class="code"><code><span class="c1"># 4d. Connection bands, used for the lines in Visual 2.</span>
 <span class="c1"># Each band doubles: 1, 2-3, 4-7, 8-15, ... so both small and huge</span>
 <span class="c1"># accounts get a fair number of points.</span>
@@ -297,6 +300,7 @@
 <pre class="out" tabindex="0" aria-label="R output"><code>[1] 0.625</code></pre>
 <pre class="code"><code><span class="c1"># assortativity_nominal() measures whether ties connect accounts in the</span>
 <span class="c1"># same category. 0 = language does not matter, 1 = ties never cross languages.</span></code></pre></details>
+      <p class="measure"><strong>Language.</strong> The language assortativity is 0.625, where 0 means language does not matter and 1 means ties never cross languages. Accounts mostly connect within their own language, which matches the 90% of ties that stay inside one language.</p>
     </section>
 
     <section id="visual-1">
