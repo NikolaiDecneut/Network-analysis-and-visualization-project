@@ -301,6 +301,32 @@
 <pre class="code"><code><span class="c1"># assortativity_nominal() measures whether ties connect accounts in the</span>
 <span class="c1"># same category. 0 = language does not matter, 1 = ties never cross languages.</span></code></pre></details>
       <p class="measure"><strong>Language.</strong> The language assortativity is 0.625, where 0 means language does not matter and 1 means ties never cross languages. Accounts mostly connect within their own language, which matches the 90% of ties that stay inside one language.</p>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>4f. Hubs: checking the numbers quoted in the write-up</summary><pre class="code"><code><span class="c1"># 4f. Hubs: checking the numbers quoted in the write-up.</span>
+<span class="n">top_cut</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">quantile</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">,</span><span class="w"> </span><span class="m">0.99</span><span class="p">)</span>
+<span class="n">top_ids</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="o">$</span><span class="n">numeric_id</span><span class="p">[</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">top_cut</span><span class="p">]</span>
+<span class="c1"># quantile() finds the connection count that 99% of accounts fall below</span>
+<span class="c1"># (741). Accounts at or above it are the top 1% of hubs.</span>
+
+<span class="n">touches_hub</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">edges</span><span class="o">$</span><span class="n">numeric_id_1</span><span class="w"> </span><span class="o">%in%</span><span class="w"> </span><span class="n">top_ids</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">edges</span><span class="o">$</span><span class="n">numeric_id_2</span><span class="w"> </span><span class="o">%in%</span><span class="w"> </span><span class="n">top_ids</span>
+<span class="c1"># %in% checks whether each end of a tie is one of the hubs. The | means</span>
+<span class="c1"># "or", so a tie counts if at least one of its two accounts is a hub.</span>
+
+<span class="nf">length</span><span class="p">(</span><span class="n">top_ids</span><span class="p">)</span><span class="w">             </span><span class="c1"># 1685 accounts</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 1685</code></pre>
+<pre class="code"><code><span class="nf">round</span><span class="p">(</span><span class="nf">mean</span><span class="p">(</span><span class="n">touches_hub</span><span class="p">),</span><span class="w"> </span><span class="m">3</span><span class="p">)</span><span class="w"> </span><span class="c1"># 0.453</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 0.453</code></pre>
+<pre class="code"><code><span class="c1"># length() counts the hubs. mean() of TRUE/FALSE values gives the share</span>
+<span class="c1"># that are TRUE, so 45.3% of all mutual follows touch a top 1% hub.</span>
+
+<span class="n">spotlight_columns</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"numeric_id"</span><span class="p">,</span><span class="w"> </span><span class="s">"language_name"</span><span class="p">,</span><span class="w"> </span><span class="s">"views"</span><span class="p">,</span><span class="w"> </span><span class="s">"connections"</span><span class="p">)</span>
+<span class="n">features</span><span class="p">[</span><span class="nf">which.max</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">views</span><span class="p">),</span><span class="w"> </span><span class="n">spotlight_columns</span><span class="p">]</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>      numeric_id language_name     views connections
+96474      96473       Russian 384396587         675</code></pre>
+<pre class="code"><code><span class="n">features</span><span class="p">[</span><span class="nf">which.max</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">),</span><span class="w"> </span><span class="n">spotlight_columns</span><span class="p">]</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>      numeric_id language_name     views connections
+61863      61862       English 340602050       35279</code></pre>
+<pre class="code"><code><span class="c1"># which.max() gives the row with the largest value. The first line is the</span>
+<span class="c1"># most viewed account (Russian) and the second is the biggest hub (English).</span></code></pre></details>
     </section>
 
     <section id="visual-1">

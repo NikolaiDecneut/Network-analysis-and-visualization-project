@@ -202,6 +202,27 @@ round(lang_assort, 3) # 0.625
 # assortativity_nominal() measures whether ties connect accounts in the
 # same category. 0 = language does not matter, 1 = ties never cross languages.
 
+# 4f. Hubs: checking the numbers quoted in the write-up.
+top_cut <- quantile(features$connections, 0.99)
+top_ids <- features$numeric_id[features$connections >= top_cut]
+# quantile() finds the connection count that 99% of accounts fall below
+# (741). Accounts at or above it are the top 1% of hubs.
+
+touches_hub <- edges$numeric_id_1 %in% top_ids | edges$numeric_id_2 %in% top_ids
+# %in% checks whether each end of a tie is one of the hubs. The | means
+# "or", so a tie counts if at least one of its two accounts is a hub.
+
+length(top_ids)             # 1685 accounts
+round(mean(touches_hub), 3) # 0.453
+# length() counts the hubs. mean() of TRUE/FALSE values gives the share
+# that are TRUE, so 45.3% of all mutual follows touch a top 1% hub.
+
+spotlight_columns <- c("numeric_id", "language_name", "views", "connections")
+features[which.max(features$views), spotlight_columns]
+features[which.max(features$connections), spotlight_columns]
+# which.max() gives the row with the largest value. The first line is the
+# most viewed account (Russian) and the second is the biggest hub (English).
+
 # WRITE-UP (analysis): explain what density, transitivity, centralization,
 # the Spearman correlations, and language assortativity tell us.
 
