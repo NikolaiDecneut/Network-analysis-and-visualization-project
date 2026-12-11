@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Untangling The Twitch Complex | B DATA 411 Final Project</title>
+<meta name="description" content="A network analysis of the Twitch Gamers Social Network by Nikolai Decneut and Simon Mehari: language communities, affiliate adoption, and whether better-connected accounts have more views.">
+<meta property="og:title" content="Untangling The Twitch Complex">
+<meta property="og:description" content="Network analysis and visualization of 168,114 Twitch accounts and 6,797,557 mutual follows.">
+<meta property="og:image" content="assets/visual3_network_sample.webp">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=zodiak@700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="wrap">
+    <p class="eyebrow">B DATA 411 · Network Analysis and Visualization · Final Project</p>
+    <h1>Untangling The Twitch Complex</h1>
+    <ul class="authors">
+      <li>Nikolai Decneut, B DATA 411, Professor Ferrare</li>
+      <li>Simon Mehari, B DATA 411, Professor Ferrare</li>
+    </ul>
+    <p class="links">
+      <a href="Untangling-The-Twitch-Complex.R">R script</a>
+      <a href="https://github.com/NikolaiDecneut/Network-analysis-and-visualization-project">GitHub repository</a>
+      <a href="https://snap.stanford.edu/data/twitch_gamers.html">Data source</a>
+    </p>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Table of contents">
+    <h2>Table of contents</h2>
+    <ol>
+<li><a href="#summary">Narrative summary</a></li>
+<li><a href="#data">Data and setup</a></li>
+<li><a href="#measures">Network measures</a></li>
+<li><a href="#visual-1">Visual 1: Languages and affiliates</a></li>
+<li><a href="#visual-2">Visual 2: Reach</a></li>
+<li><a href="#visual-3">Visual 3: The network</a></li>
+<li><a href="#final">Final summary</a></li>
+    </ol>
+    <button type="button" id="code-toggle" aria-pressed="false">Hide all code</button>
+  </nav>
+
+  <main id="main">
+
+    <section id="summary">
+      <h2><span class="num">1</span>Narrative summary</h2>
+      <p>Twitch was launched in 2011 as a social based web platform for streaming. It initially had a slow start in terms of traction, but it gained notable popularity from 2014-2019 with its app and has now become a platform garnering millions of views with thousands of unique live based content creators. Twitch generates a revenue stream of nearly $2 billion, such records can be highly attributed to the gaming streaming industry. For this project, we made efforts to apply network analysis and visualization techniques to the multifaceted Stanford Network Analysis Project’s Twitch Gamers Social Network dataset. This is in order to reveal meaningful patterns within the platform’s user base and gain deeper insights into Twitch’s ecosystem.</p>
+      <p>Using the complete dataset, the objectives of this project consist of how language communities, creator monetization, and audience reach take shape across the platform through three visuals. First, we aggregated the full dataset into 21 language super-nodes to explore how cross-language connections relate to affiliate adoption around the world. We then focused on reach to investigate whether better-connected accounts consistently attract more views and to uncover notable exceptions. To close off, we present the network in its entirety to capture the platform’s complete structure due to its vastly large and rich scale.</p>
+    </section>
+
+    <section id="data">
+      <h2><span class="num">2</span>Data and setup</h2>
+      <h3>Description of data</h3>
+      <p>The data of this work is the Twitch Gamers Social Network dataset from the Stanford Network Analysis Project (SNAP). The dataset contains 168,114 nodes that each represent one Twitch account and 6,797,557 undirected ties, each connecting two accounts that follow each other. A one-way follow does not count as a tie. The density of the entire dataset is 0.0005 and the transitivity is 0.0184. Benedek Rozemberczki and Rik Sarkar, researchers at the University of Edinburgh, collected the network data in April (Spring) 2018 through Twitch’s Public API (Application Programming Interface). They used snowball sampling. They started with the Twitch user Lowko and followed account connections outward to find other users. Because the researchers sampled actual accounts and kept only users in the largest connected group, the results will be interpreted as patterns, not as findings about all Twitch users. The data is not synthetic, so no parameters are necessary to the network.</p>
+      <p class="datalink">Link to access the data: <a href="https://snap.stanford.edu/data/twitch_gamers.html">https://snap.stanford.edu/data/twitch_gamers.html</a></p>
+      <h3>Setup</h3>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>1. Setup: packages and folders</summary><pre class="code"><code><span class="c1"># 1. Setup ----------------------------------------------------</span>
+
+<span class="n">packages</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"data.table"</span><span class="p">,</span><span class="w"> </span><span class="s">"dplyr"</span><span class="p">,</span><span class="w"> </span><span class="s">"igraph"</span><span class="p">,</span><span class="w"> </span><span class="s">"ggraph"</span><span class="p">,</span>
+<span class="w">              </span><span class="s">"ggplot2"</span><span class="p">,</span><span class="w"> </span><span class="s">"plotly"</span><span class="p">,</span><span class="w"> </span><span class="s">"htmlwidgets"</span><span class="p">,</span><span class="w"> </span><span class="s">"scales"</span><span class="p">)</span>
+<span class="n">missing_packages</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">packages</span><span class="p">[</span><span class="o">!</span><span class="n">packages</span><span class="w"> </span><span class="o">%in%</span><span class="w"> </span><span class="nf">rownames</span><span class="p">(</span><span class="nf">installed.packages</span><span class="p">())]</span>
+<span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="nf">length</span><span class="p">(</span><span class="n">missing_packages</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="m">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nf">install.packages</span><span class="p">(</span><span class="n">missing_packages</span><span class="p">,</span><span class="w"> </span><span class="n">repos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"https://cloud.r-project.org"</span><span class="p">)</span>
+<span class="p">}</span>
+<span class="c1"># installed.packages() lists the packages already on this computer.</span>
+<span class="c1"># install.packages() downloads only the ones that are missing, so the</span>
+<span class="c1"># script does not reinstall everything each time it runs.</span>
+<span class="c1"># repos = tells R which website to download the packages from.</span>
+
+<span class="nf">library</span><span class="p">(</span><span class="n">data.table</span><span class="p">)</span><span class="w">   </span><span class="c1"># fread() reads large CSV files quickly</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">dplyr</span><span class="p">)</span><span class="w">        </span><span class="c1"># mutate(), group_by(), summarise() for data tables</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">igraph</span><span class="p">)</span><span class="w">       </span><span class="c1"># builds the graph object and calculates the measures</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">ggraph</span><span class="p">)</span><span class="w">       </span><span class="c1"># draws networks using ggplot2 style code</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">ggplot2</span><span class="p">)</span><span class="w">      </span><span class="c1"># themes, titles, and saving the static plots</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">plotly</span><span class="p">)</span><span class="w">       </span><span class="c1"># makes the interactive chart</span>
+<span class="nf">library</span><span class="p">(</span><span class="n">htmlwidgets</span><span class="p">)</span><span class="w">  </span><span class="c1"># saves the interactive chart as a web page file</span>
+<span class="c1"># library() loads a package so its functions are available.</span>
+
+<span class="nf">getwd</span><span class="p">()</span></code></pre>
+<pre class="code"><code><span class="n">project_folder</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"/Users/nikolaidecneut/Documents/Senior year/Network Analysis/RFiles/twitch_gamers"</span>
+<span class="kr">if</span><span class="w"> </span><span class="p">(</span><span class="nf">dir.exists</span><span class="p">(</span><span class="n">project_folder</span><span class="p">))</span><span class="w"> </span><span class="nf">setwd</span><span class="p">(</span><span class="n">project_folder</span><span class="p">)</span>
+<span class="c1"># getwd() prints the folder R is working in. setwd() changes it.</span>
+<span class="c1"># dir.exists() checks that the folder is on this computer first, so the</span>
+<span class="c1"># script still runs on another computer. If you are on another computer,</span>
+<span class="c1"># open this file from the folder that holds the two CSV files.</span>
+
+<span class="nf">dir.create</span><span class="p">(</span><span class="s">"figures"</span><span class="p">,</span><span class="w"> </span><span class="n">showWarnings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="c1"># dir.create() makes the folder where the three visuals get saved.</span>
+<span class="c1"># showWarnings = FALSE keeps R quiet if the folder already exists.</span>
+
+<span class="nf">set.seed</span><span class="p">(</span><span class="m">411</span><span class="p">)</span>
+<span class="c1"># set.seed() makes random choices (samples and layouts) repeat every run.</span></code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>2. Load the data</summary><pre class="code"><code><span class="c1"># 2. Load the data ---------------------------------------------</span>
+
+<span class="n">features</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">fread</span><span class="p">(</span><span class="s">"large_twitch_features.csv"</span><span class="p">,</span><span class="w"> </span><span class="n">data.table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="n">edges</span><span class="w">    </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">fread</span><span class="p">(</span><span class="s">"large_twitch_edges.csv"</span><span class="p">,</span><span class="w"> </span><span class="n">data.table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="c1"># fread() reads a CSV file into a table. It is much faster than read.csv(),</span>
+<span class="c1"># which matters here because the edge file has almost 7 million rows.</span>
+<span class="c1"># data.table = FALSE returns a regular data frame, like read.csv() does.</span>
+
+<span class="nf">head</span><span class="p">(</span><span class="n">features</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>   views mature life_time created_at updated_at numeric_id dead_account language affiliate
+1   7879      1       969 2016-02-16 2018-10-12          0            0       EN         1
+2    500      0      2699 2011-05-19 2018-10-08          1            0       EN         0
+3 382502      1      3149 2010-02-27 2018-10-12          2            0       EN         1
+4    386      0      1344 2015-01-26 2018-10-01          3            0       EN         0
+5   2486      0      1784 2013-11-22 2018-10-11          4            0       EN         0
+6   4987      1      1288 2015-04-03 2018-10-12          5            0       EN         1</code></pre>
+<pre class="code"><code><span class="nf">head</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>  numeric_id_1 numeric_id_2
+1        98343       141493
+2        98343        58736
+3        98343       140703
+4        98343       151401
+5        98343       157118
+6        98343       125430</code></pre>
+<pre class="code"><code><span class="c1"># head() shows the first few rows so we can check the column names.</span>
+
+<span class="nf">dim</span><span class="p">(</span><span class="n">features</span><span class="p">)</span><span class="w"> </span><span class="c1"># 168114 accounts, 9 columns</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 168114      9</code></pre>
+<pre class="code"><code><span class="nf">dim</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span><span class="w">    </span><span class="c1"># 6797557 mutual follows, 2 columns</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 6797557       2</code></pre>
+<pre class="code"><code><span class="c1"># dim() gives the number of rows and columns.</span>
+
+<span class="nf">stopifnot</span><span class="p">(</span><span class="o">!</span><span class="nf">anyDuplicated</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">numeric_id</span><span class="p">),</span><span class="w"> </span><span class="o">!</span><span class="nf">anyNA</span><span class="p">(</span><span class="n">features</span><span class="p">))</span>
+<span class="nf">stopifnot</span><span class="p">(</span><span class="nf">all</span><span class="p">(</span><span class="nf">c</span><span class="p">(</span><span class="n">edges</span><span class="o">$</span><span class="n">numeric_id_1</span><span class="p">,</span><span class="w"> </span><span class="n">edges</span><span class="o">$</span><span class="n">numeric_id_2</span><span class="p">)</span><span class="w"> </span><span class="o">%in%</span><span class="w"> </span><span class="n">features</span><span class="o">$</span><span class="n">numeric_id</span><span class="p">))</span>
+<span class="c1"># stopifnot() stops the script if a check fails. These checks make sure</span>
+<span class="c1"># every account appears once, nothing is missing, and every account in a</span>
+<span class="c1"># tie also appears in the account table.</span>
+
+<span class="c1"># The language column uses codes. This lookup gives each code a full name.</span>
+<span class="n">lang_names</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span>
+<span class="w">  </span><span class="s">"CS"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Czech"</span><span class="p">,</span><span class="w">     </span><span class="s">"DA"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Danish"</span><span class="p">,</span><span class="w">    </span><span class="s">"DE"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"German"</span><span class="p">,</span>
+<span class="w">  </span><span class="s">"EN"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"English"</span><span class="p">,</span><span class="w">   </span><span class="s">"ES"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Spanish"</span><span class="p">,</span><span class="w">   </span><span class="s">"FI"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Finnish"</span><span class="p">,</span>
+<span class="w">  </span><span class="s">"FR"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"French"</span><span class="p">,</span><span class="w">    </span><span class="s">"HU"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Hungarian"</span><span class="p">,</span><span class="w"> </span><span class="s">"IT"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Italian"</span><span class="p">,</span>
+<span class="w">  </span><span class="s">"JA"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Japanese"</span><span class="p">,</span><span class="w">  </span><span class="s">"KO"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Korean"</span><span class="p">,</span><span class="w">    </span><span class="s">"NL"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Dutch"</span><span class="p">,</span>
+<span class="w">  </span><span class="s">"NO"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Norwegian"</span><span class="p">,</span><span class="w"> </span><span class="s">"OTHER"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Other"</span><span class="p">,</span><span class="w">  </span><span class="s">"PL"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Polish"</span><span class="p">,</span>
+<span class="w">  </span><span class="s">"PT"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Portuguese"</span><span class="p">,</span><span class="w"> </span><span class="s">"RU"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Russian"</span><span class="p">,</span><span class="w">  </span><span class="s">"SV"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Swedish"</span><span class="p">,</span>
+<span class="w">  </span><span class="s">"TH"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Thai"</span><span class="p">,</span><span class="w">      </span><span class="s">"TR"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Turkish"</span><span class="p">,</span><span class="w">   </span><span class="s">"ZH"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Chinese"</span>
+<span class="p">)</span>
+
+<span class="n">features</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">mutate</span><span class="p">(</span><span class="n">language_name</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="nf">unname</span><span class="p">(</span><span class="n">lang_names</span><span class="p">[</span><span class="n">language</span><span class="p">]),</span>
+<span class="w">         </span><span class="n">affiliate_group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">if_else</span><span class="p">(</span><span class="n">affiliate</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="m">1</span><span class="p">,</span><span class="w"> </span><span class="s">"Affiliate"</span><span class="p">,</span><span class="w"> </span><span class="s">"Not affiliate"</span><span class="p">))</span>
+<span class="c1"># mutate() adds new columns. lang_names[language] looks up the full name</span>
+<span class="c1"># for each code, and unname() drops the labels so only the names are saved.</span>
+<span class="c1"># if_else() turns the 1/0 affiliate column into readable labels.</span>
+
+<span class="nf">stopifnot</span><span class="p">(</span><span class="o">!</span><span class="nf">anyNA</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">language_name</span><span class="p">))</span>
+<span class="c1"># Checks that every language code was found in the lookup.</span></code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>3. Create the graph object</summary><pre class="code"><code><span class="c1"># 3. Create the graph object -----------------------------------</span>
+
+<span class="n">node_table</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">select</span><span class="p">(</span><span class="n">numeric_id</span><span class="p">,</span><span class="w"> </span><span class="n">language_name</span><span class="p">,</span><span class="w"> </span><span class="n">affiliate_group</span><span class="p">,</span><span class="w"> </span><span class="n">views</span><span class="p">)</span>
+<span class="c1"># select() keeps only the columns we need on the nodes. igraph treats the</span>
+<span class="c1"># FIRST column as the node ID, so numeric_id has to come first.</span>
+
+<span class="n">twitch</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">graph_from_data_frame</span><span class="p">(</span><span class="n">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">edges</span><span class="p">,</span><span class="w"> </span><span class="n">vertices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node_table</span><span class="p">,</span><span class="w"> </span><span class="n">directed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="c1"># graph_from_data_frame() turns the two edge columns into ties and attaches</span>
+<span class="c1"># the node_table columns to the nodes. directed = FALSE because a mutual</span>
+<span class="c1"># follow has no direction: both accounts follow each other.</span>
+
+<span class="nf">vcount</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="w"> </span><span class="c1"># vcount() counts nodes; 168114</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 168114</code></pre>
+<pre class="code"><code><span class="nf">ecount</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="w"> </span><span class="c1"># ecount() counts edges; 6797557</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 6797557</code></pre>
+<pre class="code"><code><span class="nf">is_simple</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="w">    </span><span class="c1"># TRUE means no repeated ties and no self ties</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] TRUE</code></pre>
+<pre class="code"><code><span class="nf">is_connected</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="w"> </span><span class="c1"># TRUE means every account can reach every other one</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] TRUE</code></pre>
+<pre class="code"><code><span class="nf">components</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="o">$</span><span class="n">no</span><span class="w"> </span><span class="c1"># number of connected components; 1</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 1</code></pre></details>
+    </section>
+
+    <section id="measures">
+      <h2><span class="num">3</span>Network measures</h2>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>4a. Whole network: how tightly is it tied together?</summary><pre class="code"><code><span class="c1"># 4. Network measures ------------------------------------------</span>
+
+<span class="c1"># 4a. Whole network: how tightly is it tied together?</span>
+<span class="n">net_density</span><span class="w">      </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">edge_density</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span>
+<span class="n">net_transitivity</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">transitivity</span><span class="p">(</span><span class="n">twitch</span><span class="p">,</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"global"</span><span class="p">)</span>
+<span class="n">net_central</span><span class="w">      </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">centr_degree</span><span class="p">(</span><span class="n">twitch</span><span class="p">,</span><span class="w"> </span><span class="n">loops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span><span class="o">$</span><span class="n">centralization</span>
+<span class="c1"># edge_density() is the share of all possible ties that actually exist.</span>
+<span class="c1"># transitivity() is the share of "two friends of one account" pairs that</span>
+<span class="c1"># are also tied to each other (closed triangles).</span>
+<span class="c1"># centr_degree() shows how much the ties pile up on a few accounts</span>
+<span class="c1"># (0 = everyone equal, 1 = one account holds everything).</span>
+
+<span class="nf">round</span><span class="p">(</span><span class="nf">c</span><span class="p">(</span><span class="n">density</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">net_density</span><span class="p">,</span><span class="w"> </span><span class="n">transitivity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">net_transitivity</span><span class="p">,</span>
+<span class="w">        </span><span class="n">centralization</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">net_central</span><span class="p">),</span><span class="w"> </span><span class="m">4</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>       density   transitivity centralization 
+        0.0005         0.0184         0.2094 </code></pre>
+<pre class="code"><code><span class="c1"># density 0.0005, transitivity 0.0184, centralization 0.2094</span></code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>4b. Each account: how many mutual connections does it have?</summary><pre class="code"><code><span class="c1"># 4b. Each account: how many mutual connections does it have?</span>
+<span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">degree</span><span class="p">(</span><span class="n">twitch</span><span class="p">)[</span><span class="nf">as.character</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">numeric_id</span><span class="p">)]</span>
+<span class="c1"># degree() counts the ties on each node. Matching on the node name makes</span>
+<span class="c1"># sure each count lands on the right account even if the row order differs.</span>
+
+<span class="nf">stopifnot</span><span class="p">(</span><span class="o">!</span><span class="nf">anyNA</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">))</span>
+<span class="nf">summary</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>    Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
+    1.00    13.00    32.00    80.87    75.00 35279.00 </code></pre>
+<pre class="code"><code><span class="c1"># summary() gives the smallest, middle, average, and largest values.</span>
+<span class="c1"># The median account has 32 connections, but the largest has 35279.</span>
+
+<span class="nf">quantile</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">,</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">0.50</span><span class="p">,</span><span class="w"> </span><span class="m">0.90</span><span class="p">,</span><span class="w"> </span><span class="m">0.99</span><span class="p">))</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>50% 90% 99% 
+ 32 162 741 </code></pre>
+<pre class="code"><code><span class="c1"># quantile() gives the value that a chosen share of accounts fall below.</span></code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>4c. Do connections and views rise together?</summary><pre class="code"><code><span class="c1"># 4c. Our main question: do connections and views rise together?</span>
+<span class="c1"># Views are extremely uneven (a few accounts hold most of them), so we use</span>
+<span class="c1"># the Spearman correlation. It compares RANKS, not raw numbers, so a few</span>
+<span class="c1"># giant accounts cannot drive the answer. 0 = no pattern, 1 = perfect.</span>
+<span class="n">reach_all</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">cor</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="o">$</span><span class="n">views</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"spearman"</span><span class="p">)</span>
+
+<span class="n">reach_by_status</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">group_by</span><span class="p">(</span><span class="n">affiliate_group</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">summarise</span><span class="p">(</span><span class="n">accounts</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nf">n</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">median_connections</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">median</span><span class="p">(</span><span class="n">connections</span><span class="p">),</span>
+<span class="w">            </span><span class="n">median_views</span><span class="w">       </span><span class="o">=</span><span class="w"> </span><span class="nf">median</span><span class="p">(</span><span class="n">views</span><span class="p">),</span>
+<span class="w">            </span><span class="n">spearman</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nf">cor</span><span class="p">(</span><span class="n">connections</span><span class="p">,</span><span class="w"> </span><span class="n">views</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"spearman"</span><span class="p">))</span>
+<span class="c1"># group_by() splits the accounts by affiliate status, and summarise()</span>
+<span class="c1"># calculates one row of results for each group. n() counts the rows.</span>
+
+<span class="nf">round</span><span class="p">(</span><span class="n">reach_all</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">)</span><span class="w"> </span><span class="c1"># 0.514</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 0.514</code></pre>
+<pre class="code"><code><span class="n">reach_by_status</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code># A tibble: 2 x 5
+  affiliate_group accounts median_connections median_views spearman
+  &lt;chr&gt;              &lt;int&gt;              &lt;dbl&gt;        &lt;dbl&gt;    &lt;dbl&gt;
+1 Affiliate          81546                 43         7457    0.393
+2 Not affiliate      86568                 22         1828    0.491</code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>4d. Connection bands</summary><pre class="code"><code><span class="c1"># 4d. Connection bands, used for the lines in Visual 2.</span>
+<span class="c1"># Each band doubles: 1, 2-3, 4-7, 8-15, ... so both small and huge</span>
+<span class="c1"># accounts get a fair number of points.</span>
+<span class="n">band_table</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">mutate</span><span class="p">(</span><span class="n">band</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">floor</span><span class="p">(</span><span class="nf">log2</span><span class="p">(</span><span class="n">connections</span><span class="p">)))</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">group_by</span><span class="p">(</span><span class="n">affiliate_group</span><span class="p">,</span><span class="w"> </span><span class="n">band</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">summarise</span><span class="p">(</span><span class="n">accounts</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">n</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">connections</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="nf">median</span><span class="p">(</span><span class="n">connections</span><span class="p">),</span>
+<span class="w">            </span><span class="n">median_views</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">median</span><span class="p">(</span><span class="n">views</span><span class="p">),</span>
+<span class="w">            </span><span class="n">.groups</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"drop"</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">filter</span><span class="p">(</span><span class="n">accounts</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="m">30</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">mutate</span><span class="p">(</span><span class="n">band_label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste0</span><span class="p">(</span><span class="m">2</span><span class="o">^</span><span class="n">band</span><span class="p">,</span><span class="w"> </span><span class="s">" to "</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="o">^</span><span class="p">(</span><span class="n">band</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">1</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="m">1</span><span class="p">))</span>
+<span class="c1"># log2() and floor() place each account in its band. filter() drops bands</span>
+<span class="c1"># with fewer than 30 accounts because their medians are not reliable.</span>
+<span class="c1"># paste0() builds the label for the band, such as "8 to 15".</span>
+
+<span class="nf">print</span><span class="p">(</span><span class="n">band_table</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">40</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code># A tibble: 23 x 6
+   affiliate_group  band accounts connections median_views band_label  
+   &lt;chr&gt;           &lt;dbl&gt;    &lt;int&gt;       &lt;dbl&gt;        &lt;dbl&gt; &lt;chr&gt;       
+ 1 Affiliate           0      561          1         3628  1 to 1      
+ 2 Affiliate           1     1505          3         3576  2 to 3      
+ 3 Affiliate           2     3963          6         3861  4 to 7      
+ 4 Affiliate           3     9223         12         4372  8 to 15     
+ 5 Affiliate           4    16677         23         5291  16 to 31    
+ 6 Affiliate           5    20775         45         7196  32 to 63    
+ 7 Affiliate           6    16554         87        10987  64 to 127   
+ 8 Affiliate           7     8695        168        18538  128 to 255  
+ 9 Affiliate           8     3057        325        33255  256 to 511  
+10 Affiliate           9      519        609        61579  512 to 1023 
+11 Not affiliate       0     3476          1          669  1 to 1      
+12 Not affiliate       1     6212          2          831  2 to 3      
+13 Not affiliate       2    10424          5          980. 4 to 7      
+14 Not affiliate       3    14450         11         1254. 8 to 15     
+15 Not affiliate       4    16693         22         1588  16 to 31    
+16 Not affiliate       5    14928         44         2250  32 to 63    
+17 Not affiliate       6     9852         86         4133  64 to 127   
+18 Not affiliate       7     5339        171        22076  128 to 255  
+19 Not affiliate       8     2728        341       278428  256 to 511  
+20 Not affiliate       9     1447        680       874846  512 to 1023 
+21 Not affiliate      10      635       1330      2378689  1024 to 2047
+22 Not affiliate      11      244       2590      6983210. 2048 to 4095
+23 Not affiliate      12      106       5098.    20913996. 4096 to 8191</code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>4e. Do accounts mostly connect within their own language?</summary><pre class="code"><code><span class="c1"># 4e. Language: do accounts mostly connect within their own language?</span>
+<span class="nf">E</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="o">$</span><span class="n">weight</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="m">1</span>
+<span class="c1"># E() selects the edges. Every tie gets a weight of 1 so they can be added up.</span>
+
+<span class="n">lang_levels</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">sort</span><span class="p">(</span><span class="nf">unique</span><span class="p">(</span><span class="nf">V</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="o">$</span><span class="n">language_name</span><span class="p">))</span>
+<span class="n">lang_id</span><span class="w">     </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">match</span><span class="p">(</span><span class="nf">V</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span><span class="o">$</span><span class="n">language_name</span><span class="p">,</span><span class="w"> </span><span class="n">lang_levels</span><span class="p">)</span>
+<span class="c1"># V() selects the nodes. match() gives each account the number of its</span>
+<span class="c1"># language (1 to 21) in alphabetical order.</span>
+
+<span class="n">lang_assort</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">assortativity_nominal</span><span class="p">(</span><span class="n">twitch</span><span class="p">,</span><span class="w"> </span><span class="n">lang_id</span><span class="p">,</span><span class="w"> </span><span class="n">directed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="nf">round</span><span class="p">(</span><span class="n">lang_assort</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">)</span><span class="w"> </span><span class="c1"># 0.625</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 0.625</code></pre>
+<pre class="code"><code><span class="c1"># assortativity_nominal() measures whether ties connect accounts in the</span>
+<span class="c1"># same category. 0 = language does not matter, 1 = ties never cross languages.</span></code></pre></details>
+    </section>
+
+    <section id="visual-1">
+      <h2><span class="num">4</span>Visual 1: Twitch broadcaster languages and affiliate adoption</h2>
+      <figure class="plot">
+        <a href="figures/visual1_language_supernodes.png"><img src="assets/visual1_language_supernodes.webp" width="1800" height="1309" alt="Network plot of 21 Twitch broadcast languages drawn as circles. English sits in the center with thick lines to German, French, Spanish and Portuguese. Circle size shows the number of broadcasters and darker purple shows a higher affiliate rate."></a>
+        <figcaption>Each circle is one broadcast language (a super-node). A bigger circle means more broadcasters in that language, and darker purple means a higher share of affiliates. Lines show language pairs with 500 or more mutual follows. Select the image to open it at full size.</figcaption>
+      </figure>
+      <p>The first objective is looking at Twitch broadcaster language in relation to affiliate status. This view condenses over 168,000 Twitch users into 21 language communities, showing who connects across borders and how widely each community adopted Twitch’s Affiliate monetization tier. English sits at the center as the global bridge. It’s closely surrounded by an interwoven cluster of European communities consisting of German, French, Spanish, and Portuguese where roughly half of broadcasters are Affiliates. East Asian communities like Chinese, Japanese, and Korean form a strong regional bridge of their own at noticeably lower Affiliate shares. These patterns show that social ties and creator monetization spread in distinct regional waves rather than evenly across the platform.</p>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>5. Colors and theme</summary><pre class="code"><code><span class="c1"># 5. Colors and theme ------------------------------------------</span>
+
+<span class="c1"># A soft University of Washington color scheme, used by all three visuals.</span>
+<span class="n">uw_purple</span><span class="w">     </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#4b2e83"</span><span class="w">   </span><span class="c1"># Husky Purple</span>
+<span class="n">uw_gold</span><span class="w">       </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#b7a57a"</span><span class="w">   </span><span class="c1"># Husky Gold</span>
+<span class="n">uw_gold_dark</span><span class="w">  </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#85754d"</span><span class="w">   </span><span class="c1"># Metallic gold</span>
+<span class="n">uw_lavender</span><span class="w">   </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#c5b4e3"</span><span class="w">   </span><span class="c1"># light purple</span>
+<span class="n">uw_cream</span><span class="w">      </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#f1ead8"</span><span class="w">   </span><span class="c1"># very light gold</span>
+<span class="n">uw_gray</span><span class="w">       </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#8a8d93"</span><span class="w">   </span><span class="c1"># neutral gray for ties and notes</span>
+<span class="n">uw_ink</span><span class="w">        </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"#2b2140"</span><span class="w">   </span><span class="c1"># dark purple-gray for text</span>
+
+<span class="n">theme_twitch</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="kr">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nf">theme_void</span><span class="p">(</span><span class="n">base_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">12</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">    </span><span class="nf">theme</span><span class="p">(</span><span class="n">plot.title</span><span class="w">      </span><span class="o">=</span><span class="w"> </span><span class="nf">element_text</span><span class="p">(</span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"bold"</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">16</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_purple</span><span class="p">),</span>
+<span class="w">          </span><span class="n">plot.subtitle</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="nf">element_text</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">10.5</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">,</span>
+<span class="w">                                         </span><span class="n">margin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">margin</span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">4</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">8</span><span class="p">)),</span>
+<span class="w">          </span><span class="n">plot.caption</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="nf">element_text</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">8.5</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_gray</span><span class="p">,</span><span class="w"> </span><span class="n">hjust</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0</span><span class="p">),</span>
+<span class="w">          </span><span class="n">legend.title</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="nf">element_text</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">9.5</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">,</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"bold"</span><span class="p">),</span>
+<span class="w">          </span><span class="n">legend.text</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">element_text</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">9</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">),</span>
+<span class="w">          </span><span class="n">plot.background</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">element_rect</span><span class="p">(</span><span class="n">fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"white"</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">NA</span><span class="p">),</span>
+<span class="w">          </span><span class="n">plot.margin</span><span class="w">     </span><span class="o">=</span><span class="w"> </span><span class="nf">margin</span><span class="p">(</span><span class="m">16</span><span class="p">,</span><span class="w"> </span><span class="m">16</span><span class="p">,</span><span class="w"> </span><span class="m">12</span><span class="p">,</span><span class="w"> </span><span class="m">16</span><span class="p">))</span>
+<span class="p">}</span>
+<span class="c1"># function() saves these settings under one name so both static plots can</span>
+<span class="c1"># reuse them. theme_void() removes axes and grid lines, which a network</span>
+<span class="c1"># plot does not need. theme() then sets the fonts, colors, and margins.</span>
+
+<span class="n">data_note</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="s">"Data: Twitch Gamers Social Network (Rozemberczki &amp; Sarkar), SNAP."</span></code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>6. Visual 1: language super-nodes</summary><pre class="code"><code><span class="c1"># 6. Visual 1: language super-nodes (Simon's chart) ------------</span>
+
+<span class="c1"># A super-node stands for a whole group. Here each language becomes one</span>
+<span class="c1"># node, and the ties between two languages are added together.</span>
+
+<span class="n">super</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">contract</span><span class="p">(</span><span class="n">twitch</span><span class="p">,</span><span class="w"> </span><span class="n">lang_id</span><span class="p">,</span><span class="w"> </span><span class="n">vertex.attr.comb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"ignore"</span><span class="p">)</span>
+<span class="c1"># contract() merges all accounts that share a language into one node.</span>
+<span class="c1"># The ties stay, so there are now many repeated ties between the 21 nodes.</span>
+
+<span class="n">super</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">simplify</span><span class="p">(</span><span class="n">super</span><span class="p">,</span><span class="w"> </span><span class="n">remove.multiple</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">,</span><span class="w"> </span><span class="n">remove.loops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">,</span>
+<span class="w">                  </span><span class="n">edge.attr.comb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sum"</span><span class="p">))</span>
+<span class="c1"># simplify() combines the repeated ties into one tie per language pair and</span>
+<span class="c1"># adds up their weights, so weight = number of mutual follows.</span>
+<span class="c1"># remove.loops = FALSE keeps ties inside one language (a node tied to</span>
+<span class="c1"># itself) so we can count them before dropping them.</span>
+
+<span class="nf">V</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="o">$</span><span class="n">name</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">lang_levels</span>
+<span class="c1"># Names the 21 super-nodes with their language.</span>
+
+<span class="n">within_language</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="nf">E</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="o">$</span><span class="n">weight</span><span class="p">[</span><span class="nf">which_loop</span><span class="p">(</span><span class="n">super</span><span class="p">)])</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nf">ecount</span><span class="p">(</span><span class="n">twitch</span><span class="p">)</span>
+<span class="nf">round</span><span class="p">(</span><span class="n">within_language</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">)</span><span class="w"> </span><span class="c1"># 0.9</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 0.9</code></pre>
+<pre class="code"><code><span class="c1"># which_loop() is TRUE for ties that start and end on the same node. This</span>
+<span class="c1"># is the share of all mutual follows that stay inside one language.</span>
+
+<span class="n">lang_table</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">group_by</span><span class="p">(</span><span class="n">language_name</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">summarise</span><span class="p">(</span><span class="n">broadcasters</span><span class="w">   </span><span class="o">=</span><span class="w"> </span><span class="nf">n</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">affiliate_rate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">mean</span><span class="p">(</span><span class="n">affiliate</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="m">100</span><span class="p">)</span>
+<span class="c1"># One row per language: number of accounts and the percent who are affiliates.</span>
+
+<span class="nf">print</span><span class="p">(</span><span class="nf">arrange</span><span class="p">(</span><span class="n">lang_table</span><span class="p">,</span><span class="w"> </span><span class="nf">desc</span><span class="p">(</span><span class="n">broadcasters</span><span class="p">)),</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">21</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code># A tibble: 21 x 3
+   language_name broadcasters affiliate_rate
+   &lt;chr&gt;                &lt;int&gt;          &lt;dbl&gt;
+ 1 English             124411           49.1
+ 2 German                9428           50.4
+ 3 French                6799           51.3
+ 4 Spanish               5699           50.8
+ 5 Russian               4821           43.9
+ 6 Chinese               2828           34.6
+ 7 Portuguese            2536           50.5
+ 8 Other                 1429           15.4
+ 9 Japanese              1327           31.8
+10 Italian               1230           56.3
+11 Korean                1215           39.6
+12 Polish                 944           40.5
+13 Swedish                854           48.0
+14 Turkish                772           60.6
+15 Dutch                  701           50.8
+16 Finnish                652           48.9
+17 Thai                   632           40.3
+18 Czech                  576           44.4
+19 Danish                 503           60.4
+20 Hungarian              427           46.4
+21 Norwegian              330           52.7</code></pre>
+<pre class="code"><code><span class="c1"># arrange(desc()) sorts from the largest language to the smallest.</span>
+
+<span class="nf">V</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="o">$</span><span class="n">broadcasters</span><span class="w">   </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">lang_table</span><span class="o">$</span><span class="n">broadcasters</span><span class="p">[</span><span class="nf">match</span><span class="p">(</span><span class="nf">V</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="o">$</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">lang_table</span><span class="o">$</span><span class="n">language_name</span><span class="p">)]</span>
+<span class="nf">V</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="o">$</span><span class="n">affiliate_rate</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">lang_table</span><span class="o">$</span><span class="n">affiliate_rate</span><span class="p">[</span><span class="nf">match</span><span class="p">(</span><span class="nf">V</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="o">$</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">lang_table</span><span class="o">$</span><span class="n">language_name</span><span class="p">)]</span>
+<span class="c1"># match() lines each language in the table up with its super-node.</span>
+
+<span class="n">super</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">simplify</span><span class="p">(</span><span class="n">super</span><span class="p">,</span><span class="w"> </span><span class="n">remove.multiple</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">,</span><span class="w"> </span><span class="n">remove.loops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">)</span>
+<span class="n">super</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">delete_edges</span><span class="p">(</span><span class="n">super</span><span class="p">,</span><span class="w"> </span><span class="nf">E</span><span class="p">(</span><span class="n">super</span><span class="p">)[</span><span class="n">weight</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="m">500</span><span class="p">])</span>
+<span class="c1"># The first line drops the within-language ties. delete_edges() then keeps</span>
+<span class="c1"># only the major bridges: language pairs with 500 or more mutual follows.</span>
+
+<span class="nf">ecount</span><span class="p">(</span><span class="n">super</span><span class="p">)</span><span class="w"> </span><span class="c1"># number of language pairs shown in the chart</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 34</code></pre>
+<pre class="code"><code><span class="nf">set.seed</span><span class="p">(</span><span class="m">42</span><span class="p">)</span>
+<span class="c1"># Same seed as Simon's original chart, so the layout repeats every run.</span>
+
+<span class="n">visual1</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">ggraph</span><span class="p">(</span><span class="n">super</span><span class="p">,</span><span class="w"> </span><span class="n">layout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"fr"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">geom_edge_link</span><span class="p">(</span><span class="nf">aes</span><span class="p">(</span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">weight</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">weight</span><span class="p">),</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_gray</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">geom_node_point</span><span class="p">(</span><span class="nf">aes</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">broadcasters</span><span class="p">,</span><span class="w"> </span><span class="n">fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">affiliate_rate</span><span class="p">),</span>
+<span class="w">                  </span><span class="n">shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">21</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">,</span><span class="w"> </span><span class="n">stroke</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.3</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">geom_node_label</span><span class="p">(</span><span class="nf">aes</span><span class="p">(</span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">name</span><span class="p">),</span><span class="w"> </span><span class="n">repel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">3.3</span><span class="p">,</span>
+<span class="w">                  </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">,</span><span class="w"> </span><span class="n">fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">alpha</span><span class="p">(</span><span class="s">"white"</span><span class="p">,</span><span class="w"> </span><span class="m">0.8</span><span class="p">),</span>
+<span class="w">                  </span><span class="n">label.size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0</span><span class="p">,</span><span class="w"> </span><span class="n">label.padding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">unit</span><span class="p">(</span><span class="m">0.12</span><span class="p">,</span><span class="w"> </span><span class="s">"lines"</span><span class="p">),</span>
+<span class="w">                  </span><span class="n">box.padding</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.5</span><span class="p">,</span><span class="w"> </span><span class="n">max.overlaps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">Inf</span><span class="p">,</span><span class="w"> </span><span class="n">seed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">42</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_edge_width</span><span class="p">(</span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">0.3</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">),</span><span class="w"> </span><span class="n">trans</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log10"</span><span class="p">,</span><span class="w"> </span><span class="n">guide</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"none"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_edge_alpha</span><span class="p">(</span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">0.2</span><span class="p">,</span><span class="w"> </span><span class="m">0.75</span><span class="p">),</span><span class="w"> </span><span class="n">trans</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log10"</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">labels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="n">comma</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Mutual follows"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_size_continuous</span><span class="p">(</span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">4</span><span class="p">,</span><span class="w"> </span><span class="m">20</span><span class="p">),</span><span class="w"> </span><span class="n">trans</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log10"</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">labels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="n">comma</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Broadcasters"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_fill_gradient</span><span class="p">(</span><span class="n">low</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#e6dcc3"</span><span class="p">,</span><span class="w"> </span><span class="n">high</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_purple</span><span class="p">,</span>
+<span class="w">                      </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Affiliate rate (%)"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">guides</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">guide_legend</span><span class="p">(</span><span class="n">override.aes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_lavender</span><span class="p">,</span>
+<span class="w">                                                 </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">)))</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_x_continuous</span><span class="p">(</span><span class="n">expand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">expansion</span><span class="p">(</span><span class="n">mult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.12</span><span class="p">))</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_y_continuous</span><span class="p">(</span><span class="n">expand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">expansion</span><span class="p">(</span><span class="n">mult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.12</span><span class="p">))</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">labs</span><span class="p">(</span><span class="n">title</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s">"Twitch broadcaster languages and affiliate adoption"</span><span class="p">,</span>
+<span class="w">       </span><span class="n">subtitle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"21 language super-nodes built from 168,114 accounts. Lines show language pairs with 500 or more mutual follows."</span><span class="p">,</span>
+<span class="w">       </span><span class="n">caption</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">data_note</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">theme_twitch</span><span class="p">()</span>
+<span class="c1"># ggraph() starts the plot; layout = "fr" pulls strongly tied languages together.</span>
+<span class="c1"># geom_edge_link() draws the ties; thicker and darker = more mutual follows.</span>
+<span class="c1"># geom_node_point() draws the languages; bigger = more broadcasters and</span>
+<span class="c1"># darker purple = a higher share of affiliates. shape = 21 is a filled</span>
+<span class="c1"># circle with an outline. geom_node_label() adds the names, and</span>
+<span class="c1"># repel = TRUE moves them so they do not overlap.</span>
+<span class="c1"># The scale_ lines set the size and color ranges. trans = "log10" keeps</span>
+<span class="c1"># English (74% of accounts) from making every other language tiny.</span>
+<span class="c1"># guides() fills in the circles of the size legend so they can be seen.</span>
+<span class="c1"># expansion() adds space around the plot so labels are not cut off.</span>
+
+<span class="n">visual1</span></code></pre>
+<pre class="code"><code><span class="nf">ggsave</span><span class="p">(</span><span class="s">"figures/visual1_language_supernodes.png"</span><span class="p">,</span><span class="w"> </span><span class="n">visual1</span><span class="p">,</span>
+<span class="w">       </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">11</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">8</span><span class="p">,</span><span class="w"> </span><span class="n">dpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">300</span><span class="p">)</span>
+<span class="c1"># ggsave() saves the plot as an image. dpi = 300 keeps it sharp.</span></code></pre></details>
+    </section>
+
+    <section id="visual-2">
+      <h2><span class="num">5</span>Visual 2: Do better-connected accounts have more views?</h2>
+      <figure class="plot">
+        <div class="frame" tabindex="0" role="region" aria-label="Interactive chart, scroll sideways on small screens">
+          <iframe src="figures/visual2_reach.html" title="Interactive chart of mutual connections against channel views for affiliate and non-affiliate Twitch accounts" loading="lazy"></iframe>
+        </div>
+        <figcaption>How to use it: hover over a dot to see one account, hover over a line to see a band, click a name in the legend to hide or show it, drag to zoom, and double click to reset. The buttons switch between the log scale and the regular scale. <a href="figures/visual2_reach.html">Open the chart in its own window</a>.</figcaption>
+      </figure>
+      <p>The second objective is looking at reach within Twitch through the research question of do better-connected accounts have more views? Across Twitch’s mutual-follower network, building a larger circle of connections strongly goes hand in hand with reaching a bigger audience. A typical broadcaster sits at about a few dozen connections and about 4,100 views. Viewership climbs steeply as accounts become more deeply woven into the Twitch community with stream viewership reaching into the millions among the platform’s most connected hubs. What proves different to this rule though is that one of the dataset’s single most-viewed channels during the pre-2018 Twitch era was a Russian language category broadcaster that had over 384 million views on fewer than 700 connections. This outpaced the platform’s largest English hub with 35,000 links. Such exploration from the data shows that network reach is a recognizably powerful amplifier, but not a guarantee of an viewership based audience.</p>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>7. Visual 2: interactive reach chart</summary><pre class="code"><code><span class="c1"># 7. Visual 2: interactive reach chart -------------------------</span>
+
+<span class="c1"># Do better-connected accounts have more views? Each dot is one account.</span>
+<span class="c1"># Drawing all 168,114 dots would be slow in a browser, so we draw a</span>
+<span class="c1"># random sample of dots. The lines still use EVERY account.</span>
+
+<span class="n">dot_sample</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">group_by</span><span class="p">(</span><span class="n">affiliate_group</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">slice_sample</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">2500</span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">ungroup</span><span class="p">()</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">mutate</span><span class="p">(</span><span class="n">hover</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste0</span><span class="p">(</span><span class="s">"Account "</span><span class="p">,</span><span class="w"> </span><span class="n">numeric_id</span><span class="p">,</span><span class="w"> </span><span class="s">" ("</span><span class="p">,</span><span class="w"> </span><span class="n">language_name</span><span class="p">,</span><span class="w"> </span><span class="s">")"</span><span class="p">,</span>
+<span class="w">                        </span><span class="s">"&lt;br&gt;"</span><span class="p">,</span><span class="w"> </span><span class="n">affiliate_group</span><span class="p">,</span>
+<span class="w">                        </span><span class="s">"&lt;br&gt;Mutual connections: "</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="n">connections</span><span class="p">),</span>
+<span class="w">                        </span><span class="s">"&lt;br&gt;Channel views: "</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="n">views</span><span class="p">)))</span>
+<span class="c1"># slice_sample() picks 2500 random accounts from each affiliate group.</span>
+<span class="c1"># The hover column is the text that pops up for each dot. &lt;br&gt; starts a</span>
+<span class="c1"># new line, and comma() adds thousands separators.</span>
+
+<span class="n">band_table</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">band_table</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">mutate</span><span class="p">(</span><span class="n">hover</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste0</span><span class="p">(</span><span class="n">affiliate_group</span><span class="p">,</span><span class="w"> </span><span class="s">" accounts with "</span><span class="p">,</span><span class="w"> </span><span class="n">band_label</span><span class="p">,</span>
+<span class="w">                        </span><span class="s">" connections"</span><span class="p">,</span>
+<span class="w">                        </span><span class="s">"&lt;br&gt;Accounts in this band: "</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="n">accounts</span><span class="p">),</span>
+<span class="w">                        </span><span class="s">"&lt;br&gt;Median views: "</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="n">median_views</span><span class="p">)))</span>
+
+<span class="n">status_colors</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"Affiliate"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_purple</span><span class="p">,</span><span class="w"> </span><span class="s">"Not affiliate"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_gold</span><span class="p">)</span>
+<span class="n">line_colors</span><span class="w">   </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"Affiliate"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#32006e"</span><span class="p">,</span><span class="w"> </span><span class="s">"Not affiliate"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_gold_dark</span><span class="p">)</span>
+<span class="c1"># One color per affiliate group: lighter for the dots, darker for the lines.</span>
+
+<span class="n">rho</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">setNames</span><span class="p">(</span><span class="nf">round</span><span class="p">(</span><span class="n">reach_by_status</span><span class="o">$</span><span class="n">spearman</span><span class="p">,</span><span class="w"> </span><span class="m">2</span><span class="p">),</span><span class="w"> </span><span class="n">reach_by_status</span><span class="o">$</span><span class="n">affiliate_group</span><span class="p">)</span>
+<span class="c1"># setNames() labels each correlation with its group so we can look it up.</span>
+
+<span class="n">visual2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">plot_ly</span><span class="p">()</span>
+<span class="c1"># plot_ly() starts an empty interactive chart. Layers get added below.</span>
+
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">group</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="n">status_colors</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">dots</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">filter</span><span class="p">(</span><span class="n">dot_sample</span><span class="p">,</span><span class="w"> </span><span class="n">affiliate_group</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">group</span><span class="p">)</span>
+<span class="w">  </span><span class="n">visual2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">add_trace</span><span class="p">(</span><span class="n">visual2</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dots</span><span class="p">,</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"scattergl"</span><span class="p">,</span><span class="w"> </span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"markers"</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">~</span><span class="n">connections</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">~</span><span class="n">views</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">1</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste</span><span class="p">(</span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="s">"accounts"</span><span class="p">),</span><span class="w"> </span><span class="n">legendgroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">group</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">~</span><span class="n">hover</span><span class="p">,</span><span class="w"> </span><span class="n">hoverinfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"text"</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">marker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">status_colors</span><span class="p">[[</span><span class="n">group</span><span class="p">]],</span>
+<span class="w">                                     </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">5</span><span class="p">,</span><span class="w"> </span><span class="n">opacity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.35</span><span class="p">))</span>
+<span class="p">}</span>
+<span class="c1"># for() repeats the code once per affiliate group. add_trace() adds a layer</span>
+<span class="c1"># of dots. "scattergl" is a faster kind of scatter plot for many points.</span>
+<span class="c1"># views + 1 lets accounts with zero views appear on a log scale.</span>
+
+<span class="kr">for</span><span class="w"> </span><span class="p">(</span><span class="n">group</span><span class="w"> </span><span class="kr">in</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="n">status_colors</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">band</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">filter</span><span class="p">(</span><span class="n">band_table</span><span class="p">,</span><span class="w"> </span><span class="n">affiliate_group</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">group</span><span class="p">)</span>
+<span class="w">  </span><span class="n">visual2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">add_trace</span><span class="p">(</span><span class="n">visual2</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">band</span><span class="p">,</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"scatter"</span><span class="p">,</span><span class="w"> </span><span class="n">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"lines+markers"</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">~</span><span class="n">connections</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">~</span><span class="n">median_views</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">1</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste</span><span class="p">(</span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="s">"median"</span><span class="p">),</span><span class="w"> </span><span class="n">legendgroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">group</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">~</span><span class="n">hover</span><span class="p">,</span><span class="w"> </span><span class="n">hoverinfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"text"</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line_colors</span><span class="p">[[</span><span class="n">group</span><span class="p">]],</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">3</span><span class="p">),</span>
+<span class="w">                       </span><span class="n">marker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">line_colors</span><span class="p">[[</span><span class="n">group</span><span class="p">]],</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">8</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"white"</span><span class="p">,</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1</span><span class="p">)))</span>
+<span class="p">}</span>
+<span class="c1"># This layer adds one line per group: the median views in each connection band.</span>
+
+<span class="n">axis_style</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">gridcolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#ece8f1"</span><span class="p">,</span><span class="w"> </span><span class="n">zeroline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">linecolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#cfc8dc"</span><span class="p">,</span><span class="w"> </span><span class="n">tickfont</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">))</span>
+<span class="c1"># list() bundles settings. This one is shared by both axes.</span>
+
+<span class="n">visual2</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="n">visual2</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">layout</span><span class="p">(</span>
+<span class="w">    </span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">text</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste0</span><span class="p">(</span>
+<span class="w">      </span><span class="s">"&lt;b&gt;Do better-connected accounts have more views?&lt;/b&gt;"</span><span class="p">,</span>
+<span class="w">      </span><span class="s">"&lt;br&gt;&lt;sup&gt;Rank correlation between connections and views: "</span><span class="p">,</span>
+<span class="w">      </span><span class="n">rho</span><span class="p">[[</span><span class="s">"Affiliate"</span><span class="p">]],</span><span class="w"> </span><span class="s">" for affiliates, "</span><span class="p">,</span>
+<span class="w">      </span><span class="n">rho</span><span class="p">[[</span><span class="s">"Not affiliate"</span><span class="p">]],</span><span class="w"> </span><span class="s">" for non-affiliates&lt;/sup&gt;"</span><span class="p">),</span>
+<span class="w">      </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.02</span><span class="p">,</span><span class="w"> </span><span class="n">xanchor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"left"</span><span class="p">,</span><span class="w"> </span><span class="n">font</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_purple</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">19</span><span class="p">)),</span>
+<span class="w">    </span><span class="n">xaxis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="nf">list</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Mutual connections (degree)"</span><span class="p">,</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log"</span><span class="p">),</span><span class="w"> </span><span class="n">axis_style</span><span class="p">),</span>
+<span class="w">    </span><span class="n">yaxis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="nf">list</span><span class="p">(</span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Channel views"</span><span class="p">,</span><span class="w"> </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log"</span><span class="p">),</span><span class="w"> </span><span class="n">axis_style</span><span class="p">),</span>
+<span class="w">    </span><span class="n">legend</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">orientation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"h"</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">-0.18</span><span class="p">,</span>
+<span class="w">                  </span><span class="n">font</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">)),</span>
+<span class="w">    </span><span class="n">font</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Open Sans, Helvetica, Arial, sans-serif"</span><span class="p">,</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">),</span>
+<span class="w">    </span><span class="n">margin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">110</span><span class="p">,</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">30</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">60</span><span class="p">,</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">70</span><span class="p">),</span>
+<span class="w">    </span><span class="n">paper_bgcolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"white"</span><span class="p">,</span><span class="w"> </span><span class="n">plot_bgcolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"white"</span><span class="p">,</span>
+<span class="w">    </span><span class="n">updatemenus</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="nf">list</span><span class="p">(</span>
+<span class="w">      </span><span class="n">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"buttons"</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"right"</span><span class="p">,</span><span class="w"> </span><span class="n">showactive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">,</span>
+<span class="w">      </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1</span><span class="p">,</span><span class="w"> </span><span class="n">xanchor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"right"</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1.12</span><span class="p">,</span><span class="w"> </span><span class="n">yanchor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"top"</span><span class="p">,</span>
+<span class="w">      </span><span class="n">bgcolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"white"</span><span class="p">,</span><span class="w"> </span><span class="n">bordercolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#cfc8dc"</span><span class="p">,</span>
+<span class="w">      </span><span class="n">font</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_ink</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">11</span><span class="p">),</span>
+<span class="w">      </span><span class="n">buttons</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span>
+<span class="w">        </span><span class="nf">list</span><span class="p">(</span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Log scale"</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"relayout"</span><span class="p">,</span>
+<span class="w">             </span><span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="nf">list</span><span class="p">(</span><span class="n">xaxis.type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log"</span><span class="p">,</span><span class="w"> </span><span class="n">yaxis.type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"log"</span><span class="p">))),</span>
+<span class="w">        </span><span class="nf">list</span><span class="p">(</span><span class="n">label</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Regular scale"</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"relayout"</span><span class="p">,</span>
+<span class="w">             </span><span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="nf">list</span><span class="p">(</span><span class="n">xaxis.type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"linear"</span><span class="p">,</span><span class="w"> </span><span class="n">yaxis.type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"linear"</span><span class="p">))))))</span>
+<span class="w">  </span><span class="p">)</span><span class="w"> </span><span class="o">%&gt;%</span>
+<span class="w">  </span><span class="nf">config</span><span class="p">(</span><span class="n">displaylogo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">)</span>
+<span class="c1"># layout() sets the title, axes, legend, and margins. type = "log" spaces</span>
+<span class="c1"># the axes by multiples (10, 100, 1000) so small and huge accounts fit.</span>
+<span class="c1"># updatemenus adds the two buttons that switch between the log scale and</span>
+<span class="c1"># the regular scale. config() hides the plotly logo.</span>
+
+<span class="n">visual2</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>Error in `path.expand()`:
+! invalid 'path' argument</code></pre>
+<pre class="code"><code><span class="nf">saveWidget</span><span class="p">(</span><span class="n">visual2</span><span class="p">,</span><span class="w"> </span><span class="nf">file.path</span><span class="p">(</span><span class="nf">getwd</span><span class="p">(),</span><span class="w"> </span><span class="s">"figures"</span><span class="p">,</span><span class="w"> </span><span class="s">"visual2_reach.html"</span><span class="p">),</span>
+<span class="w">           </span><span class="n">selfcontained</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">,</span>
+<span class="w">           </span><span class="n">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Untangling The Twitch Complex: reach"</span><span class="p">)</span>
+<span class="c1"># saveWidget() saves the interactive chart as one HTML file that opens in</span>
+<span class="c1"># any browser. This is the file the GitHub Pages site will show.</span>
+
+<span class="nf">unlink</span><span class="p">(</span><span class="s">"figures/visual2_reach_files"</span><span class="p">,</span><span class="w"> </span><span class="n">recursive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">TRUE</span><span class="p">)</span>
+<span class="c1"># saveWidget() can leave a helper folder behind. unlink() deletes it,</span>
+<span class="c1"># since everything the chart needs is already inside the HTML file.</span>
+
+<span class="c1"># How to use it: hover over a dot to see one account, hover over a line to</span>
+<span class="c1"># see a band, click a name in the legend to hide or show it, drag to zoom,</span>
+<span class="c1"># and double click to reset.</span></code></pre></details>
+    </section>
+
+    <section id="visual-3">
+      <h2><span class="num">6</span>Visual 3: The network as a whole</h2>
+      <figure class="plot">
+        <a href="figures/visual3_network_sample.png"><img src="assets/visual3_network_sample.webp" width="1800" height="1473" loading="lazy" decoding="async" alt="Network plot of a random 10 percent sample of Twitch accounts. A large light purple English cluster sits at the upper left, with separate German, French, Spanish and Russian clusters around it."></a>
+        <figcaption>A random 10% of the accounts and the ties among them. Each account is colored by its language and sized by its connections in the full network. Select the image to open it at full size.</figcaption>
+      </figure>
+      <p>The third objective is showing the network as a whole to directly display that we’re working with. The dataset is too large to display in full, so the visual is a 10% representation of it. Stepping back to view all 168,114 accounts and nearly 6.8 million mutual connections at once reveals one unbroken web where every Twitch user is ultimately linked. The top 1% of hubs touch more than 45% of all links across the entire platform with the peak of a single account connected to over 35,000 others. The view could basically be compared to a vast galaxy that is held together by a densely wired core of substantial hubs.</p>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>8. Visual 3: static network graph</summary><pre class="code"><code><span class="c1"># 8. Visual 3: static network graph ----------------------------</span>
+
+<span class="c1"># The full network has almost 7 million ties, far too many to draw.</span>
+<span class="c1"># Instead we draw a random 10% of the accounts and the ties among them.</span>
+
+<span class="nf">set.seed</span><span class="p">(</span><span class="m">411</span><span class="p">)</span>
+<span class="n">keep</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">sample</span><span class="p">(</span><span class="nf">vcount</span><span class="p">(</span><span class="n">twitch</span><span class="p">),</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">round</span><span class="p">(</span><span class="m">0.10</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nf">vcount</span><span class="p">(</span><span class="n">twitch</span><span class="p">)))</span>
+<span class="n">twitch_sample</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">induced_subgraph</span><span class="p">(</span><span class="n">twitch</span><span class="p">,</span><span class="w"> </span><span class="n">keep</span><span class="p">)</span>
+<span class="c1"># sample() picks 10% of the node numbers at random. induced_subgraph()</span>
+<span class="c1"># keeps those accounts and only the ties between two kept accounts.</span>
+
+<span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">connections</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">degree</span><span class="p">(</span><span class="n">twitch</span><span class="p">)[</span><span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">name</span><span class="p">]</span>
+<span class="c1"># Saves each account's connections in the FULL network, so node size</span>
+<span class="c1"># still shows how connected the account really is.</span>
+
+<span class="n">parts</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">components</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span>
+<span class="n">twitch_sample</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">induced_subgraph</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">,</span>
+<span class="w">                                  </span><span class="nf">which</span><span class="p">(</span><span class="n">parts</span><span class="o">$</span><span class="n">membership</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nf">which.max</span><span class="p">(</span><span class="n">parts</span><span class="o">$</span><span class="n">csize</span><span class="p">)))</span>
+<span class="c1"># Sampling leaves some accounts with no sampled neighbors. components()</span>
+<span class="c1"># finds the connected pieces, and we keep the largest one so the plot is</span>
+<span class="c1"># not surrounded by loose dots.</span>
+
+<span class="nf">vcount</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="w"> </span><span class="c1"># accounts drawn</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 14217</code></pre>
+<pre class="code"><code><span class="nf">ecount</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="w"> </span><span class="c1"># ties drawn</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>[1] 76728</code></pre>
+<pre class="code"><code><span class="n">top_languages</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"English"</span><span class="p">,</span><span class="w"> </span><span class="s">"German"</span><span class="p">,</span><span class="w"> </span><span class="s">"French"</span><span class="p">,</span><span class="w"> </span><span class="s">"Spanish"</span><span class="p">,</span><span class="w"> </span><span class="s">"Russian"</span><span class="p">)</span>
+<span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">language_group</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">ifelse</span><span class="p">(</span>
+<span class="w">  </span><span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">language_name</span><span class="w"> </span><span class="o">%in%</span><span class="w"> </span><span class="n">top_languages</span><span class="p">,</span>
+<span class="w">  </span><span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">language_name</span><span class="p">,</span><span class="w"> </span><span class="s">"Other languages"</span><span class="p">)</span>
+<span class="c1"># ifelse() keeps the five largest languages and labels the rest "Other</span>
+<span class="c1"># languages", so the legend stays short.</span>
+
+<span class="n">language_colors</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="s">"English"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_lavender</span><span class="p">,</span><span class="w">  </span><span class="s">"German"</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">uw_gold_dark</span><span class="p">,</span>
+<span class="w">                     </span><span class="s">"French"</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="s">"#32006e"</span><span class="p">,</span><span class="w">    </span><span class="s">"Spanish"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#4f8a8b"</span><span class="p">,</span>
+<span class="w">                     </span><span class="s">"Russian"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#b0566e"</span><span class="p">,</span><span class="w">    </span><span class="s">"Other languages"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#9aa0a6"</span><span class="p">)</span>
+<span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">language_group</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">factor</span><span class="p">(</span><span class="nf">V</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)</span><span class="o">$</span><span class="n">language_group</span><span class="p">,</span>
+<span class="w">                                          </span><span class="n">levels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="n">language_colors</span><span class="p">))</span>
+<span class="c1"># factor() fixes the order of the languages in the legend.</span>
+
+<span class="nf">set.seed</span><span class="p">(</span><span class="m">411</span><span class="p">)</span>
+<span class="n">sample_layout</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">layout_with_drl</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">,</span><span class="w"> </span><span class="n">weights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">NA</span><span class="p">)</span>
+<span class="c1"># layout_with_drl() calculates where each node goes. DrL is built for</span>
+<span class="c1"># large networks and places tightly tied accounts close together.</span>
+<span class="c1"># weights = NA tells it to treat every tie the same.</span>
+
+<span class="n">sample_layout</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">layout_with_fr</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">,</span><span class="w"> </span><span class="n">coords</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sample_layout</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">niter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">20</span><span class="p">,</span><span class="w"> </span><span class="n">start.temp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">5</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">grid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"grid"</span><span class="p">,</span><span class="w"> </span><span class="n">weights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">NA</span><span class="p">)</span>
+<span class="c1"># DrL packs each group into a very tight dot. A short run of</span>
+<span class="c1"># layout_with_fr() (Fruchterman-Reingold) starting from the DrL positions</span>
+<span class="c1"># spreads the accounts out a little so each group can be seen.</span>
+<span class="c1"># coords = starting positions, niter = 20 short steps, and</span>
+<span class="c1"># start.temp = 5 keeps the nodes from moving far.</span>
+
+<span class="n">visual3</span><span class="w"> </span><span class="o">&lt;-</span><span class="w"> </span><span class="nf">ggraph</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">,</span><span class="w"> </span><span class="n">layout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"manual"</span><span class="p">,</span>
+<span class="w">                  </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sample_layout</span><span class="p">[,</span><span class="w"> </span><span class="m">1</span><span class="p">],</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sample_layout</span><span class="p">[,</span><span class="w"> </span><span class="m">2</span><span class="p">])</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">geom_edge_link0</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">uw_purple</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.02</span><span class="p">,</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.12</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">geom_node_point</span><span class="p">(</span><span class="nf">aes</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">language_group</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">connections</span><span class="p">),</span><span class="w"> </span><span class="n">alpha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.8</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_color_manual</span><span class="p">(</span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">language_colors</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Broadcast language"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">scale_size_continuous</span><span class="p">(</span><span class="n">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">0.3</span><span class="p">,</span><span class="w"> </span><span class="m">6</span><span class="p">),</span><span class="w"> </span><span class="n">trans</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"sqrt"</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">breaks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">c</span><span class="p">(</span><span class="m">100</span><span class="p">,</span><span class="w"> </span><span class="m">1000</span><span class="p">,</span><span class="w"> </span><span class="m">10000</span><span class="p">),</span><span class="w"> </span><span class="n">labels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="n">comma</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Mutual connections\n(full network)"</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">guides</span><span class="p">(</span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">guide_legend</span><span class="p">(</span><span class="n">override.aes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">list</span><span class="p">(</span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">4</span><span class="p">,</span><span class="w"> </span><span class="n">alpha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1</span><span class="p">)))</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">coord_fixed</span><span class="p">()</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">labs</span><span class="p">(</span><span class="n">title</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="s">"Untangling The Twitch Complex: accounts tied by mutual follows"</span><span class="p">,</span>
+<span class="w">       </span><span class="n">subtitle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">paste0</span><span class="p">(</span><span class="s">"A random 10% sample of the network: "</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="nf">vcount</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)),</span><span class="w"> </span><span class="s">" accounts and "</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="nf">ecount</span><span class="p">(</span><span class="n">twitch_sample</span><span class="p">)),</span>
+<span class="w">                         </span><span class="s">" mutual follows.\nAccounts that sit close together share many ties."</span><span class="p">),</span>
+<span class="w">       </span><span class="n">caption</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">data_note</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">  </span><span class="nf">theme_twitch</span><span class="p">()</span>
+<span class="c1"># layout = "manual" uses the DrL positions calculated above.</span>
+<span class="c1"># geom_edge_link0() draws very faint ties so the nodes stay visible.</span>
+<span class="c1"># geom_node_point() colors each account by language and sizes it by its</span>
+<span class="c1"># connections. scale_color_manual() applies our language colors.</span>
+<span class="c1"># trans = "sqrt" keeps a few huge accounts from shrinking everyone else.</span>
+<span class="c1"># guides() makes the legend dots large enough to read.</span>
+<span class="c1"># coord_fixed() keeps the layout from being stretched.</span>
+
+<span class="n">visual3</span></code></pre>
+<pre class="code"><code><span class="nf">ggsave</span><span class="p">(</span><span class="s">"figures/visual3_network_sample.png"</span><span class="p">,</span><span class="w"> </span><span class="n">visual3</span><span class="p">,</span>
+<span class="w">       </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">11</span><span class="p">,</span><span class="w"> </span><span class="n">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">9</span><span class="p">,</span><span class="w"> </span><span class="n">dpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">300</span><span class="p">)</span></code></pre></details>
+      <details class="chunk" open><summary><span class="chunk-tag">R code</span>9. Key numbers</summary><pre class="code"><code><span class="c1"># 9. Numbers for the write-up ----------------------------------</span>
+
+<span class="nf">cat</span><span class="p">(</span><span class="s">"\nAccounts (nodes):"</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="nf">vcount</span><span class="p">(</span><span class="n">twitch</span><span class="p">)),</span>
+<span class="w">    </span><span class="s">"\nMutual follows (edges):"</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="nf">ecount</span><span class="p">(</span><span class="n">twitch</span><span class="p">)),</span>
+<span class="w">    </span><span class="s">"\nDensity:"</span><span class="p">,</span><span class="w"> </span><span class="nf">format</span><span class="p">(</span><span class="nf">round</span><span class="p">(</span><span class="n">net_density</span><span class="p">,</span><span class="w"> </span><span class="m">5</span><span class="p">),</span><span class="w"> </span><span class="n">scientific</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">FALSE</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\nTransitivity:"</span><span class="p">,</span><span class="w"> </span><span class="nf">round</span><span class="p">(</span><span class="n">net_transitivity</span><span class="p">,</span><span class="w"> </span><span class="m">4</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\nDegree centralization:"</span><span class="p">,</span><span class="w"> </span><span class="nf">round</span><span class="p">(</span><span class="n">net_central</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\nMedian connections:"</span><span class="p">,</span><span class="w"> </span><span class="nf">median</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\nLargest number of connections:"</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">comma</span><span class="p">(</span><span class="nf">max</span><span class="p">(</span><span class="n">features</span><span class="o">$</span><span class="n">connections</span><span class="p">)),</span>
+<span class="w">    </span><span class="s">"\nSpearman, all accounts:"</span><span class="p">,</span><span class="w"> </span><span class="nf">round</span><span class="p">(</span><span class="n">reach_all</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\nSpearman, affiliates:"</span><span class="p">,</span><span class="w"> </span><span class="n">rho</span><span class="p">[[</span><span class="s">"Affiliate"</span><span class="p">]],</span>
+<span class="w">    </span><span class="s">"\nSpearman, non-affiliates:"</span><span class="p">,</span><span class="w"> </span><span class="n">rho</span><span class="p">[[</span><span class="s">"Not affiliate"</span><span class="p">]],</span>
+<span class="w">    </span><span class="s">"\nLanguage assortativity:"</span><span class="p">,</span><span class="w"> </span><span class="nf">round</span><span class="p">(</span><span class="n">lang_assort</span><span class="p">,</span><span class="w"> </span><span class="m">3</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\nShare of ties within one language:"</span><span class="p">,</span><span class="w"> </span><span class="n">scales</span><span class="o">::</span><span class="nf">percent</span><span class="p">(</span><span class="n">within_language</span><span class="p">,</span><span class="w"> </span><span class="m">0.1</span><span class="p">),</span>
+<span class="w">    </span><span class="s">"\n"</span><span class="p">)</span></code></pre>
+<pre class="out" tabindex="0" aria-label="R output"><code>
+Accounts (nodes): 168,114 
+Mutual follows (edges): 6,797,557 
+Density: 0.00048 
+Transitivity: 0.0184 
+Degree centralization: 0.209 
+Median connections: 32 
+Largest number of connections: 35,279 
+Spearman, all accounts: 0.514 
+Spearman, affiliates: 0.39 
+Spearman, non-affiliates: 0.49 
+Language assortativity: 0.625 
+Share of ties within one language: 90.0% </code></pre>
+<pre class="code"><code><span class="c1"># cat() prints the key results in one place so they are easy to copy</span>
+<span class="c1"># into the written sections.</span></code></pre></details>
+    </section>
+
+    <section id="final">
+      <h2><span class="num">7</span>Final summary</h2>
+      <p>A limitation we had consisted of the management of data because the dataset is considerably vast with Twitch information. We addressed that by committing to mutual organization and taking steps to plan ahead. Another limitation we had consisted of ensuring that the information we provide is comprehensible to any audience. We addressed that by making necessary measures to have our networks be thoughtfully concise and have a balance of presentation through technical and visual applications.</p>
+      <p>The main takeaway from this work that utilized the Spring 2018 Twitch Gamers dataset is that making sense of a massive social network depends on pairing the right visualization strategy with the right question rather than forcing everything into a signal crowded graph. The data is affluent in information, but such richness has to be presented surgically. Collapsing the data into 21 attribute-defined language super-nodes for example reveals regional patterns in cross border ties and affiliate adoption in a precise manner. The interactive view of reach lets audiences explore how strongly connections track with views while being able to spotlight outliers. The final insight of showing the audience the data we were working with as a whole gave a conclusion that showed Twitch’s hub dominated architecture in the streaming sphere. This project provides groundwork that can open avenues for additional work that could be done on the topic. This would consist of using the remaining attributes of user lifetime, mature content, and account churn. One path of work could be to test whether longevity and audience retention mirror the same regional divides. Another path that would be broader is comparing the early affiliate era 2018 snapshot of the dataset against newer Twitch data of recent years to trace how the platform’s global communities and creator economy established over time.</p>
+    </section>
+
+  </main>
+</div>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Data: B. Rozemberczki and R. Sarkar, Twitch Gamers Social Network, Stanford Network Analysis Project (SNAP). <a href="https://snap.stanford.edu/data/twitch_gamers.html">https://snap.stanford.edu/data/twitch_gamers.html</a></p>
+    <p>Nikolai Decneut and Simon Mehari · B DATA 411 · Professor Ferrare</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var btn = document.getElementById('code-toggle');
+  var chunks = document.querySelectorAll('details.chunk');
+  btn.addEventListener('click', function () {
+    var hide = btn.getAttribute('aria-pressed') !== 'true';
+    chunks.forEach(function (d) { d.open = !hide; });
+    btn.setAttribute('aria-pressed', hide ? 'true' : 'false');
+    btn.textContent = hide ? 'Show all code' : 'Hide all code';
+  });
+  var links = document.querySelectorAll('.toc a');
+  var map = {};
+  links.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) {
+          links.forEach(function (a) { a.classList.remove('active'); });
+          map[e.target.id].classList.add('active');
+        }
+      });
+    }, { rootMargin: '-15% 0px -75% 0px' });
+    document.querySelectorAll('main section').forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>
+</body>
+</html>
