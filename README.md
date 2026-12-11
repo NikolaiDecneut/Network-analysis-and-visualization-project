@@ -8,6 +8,8 @@ Final project for B DATA 411, Network Analysis and Visualization (Professor Ferr
 
 **Google Drive files:** https://drive.google.com/drive/folders/1dW7O5FcvVjKvgkOv2gc9_U8P0X3lXB6w?usp=sharing
 
+(Commentor only)
+
 ## What is in this repository
 
 | File or folder | What it is |
